@@ -1,6 +1,6 @@
- 
+
 // ==========================================
-// NETBILL - FIXED DASHBOARD NAVIGATION
+// NETBILL - DASHBOARD NAVIGATION
 // ==========================================
 
 (function () {
@@ -11,9 +11,12 @@
             ".sidebar [data-page]"
         );
 
-        const pages = document.querySelectorAll(
-            ".main-content .page"
-        );
+        const pages = document.querySelectorAll(".main-content .page");
+
+        if (!menuButtons.length || !pages.length) {
+            console.warn("NetBill navigation elements were not found.");
+            return;
+        }
 
         function showPage(pageId) {
             const selectedPage = document.getElementById(pageId);
@@ -23,25 +26,20 @@
             }
 
             pages.forEach(function (page) {
-                const isSelected = page.id === pageId;
-
-                page.style.display = isSelected ? "block" : "none";
-                page.classList.toggle("active", isSelected);
+                page.classList.toggle("active", page.id === pageId);
             });
 
             menuButtons.forEach(function (button) {
-                const isSelected = button.dataset.page === pageId;
+                const isActive = button.dataset.page === pageId;
 
-                button.classList.toggle("active", isSelected);
+                button.classList.toggle("active", isActive);
 
-                if (isSelected) {
+                if (isActive) {
                     button.setAttribute("aria-current", "page");
                 } else {
                     button.removeAttribute("aria-current");
                 }
             });
-
-            window.scrollTo(0, 0);
         }
 
         menuButtons.forEach(function (button) {
@@ -51,14 +49,19 @@
             });
         });
 
-        showPage("dashboard");
+        const activeButton = document.querySelector(
+            ".sidebar [data-page].active"
+        );
+
+        const initialPage = activeButton
+            ? activeButton.dataset.page
+            : "dashboard";
+
+        showPage(initialPage);
     }
 
     if (document.readyState === "loading") {
-        document.addEventListener(
-            "DOMContentLoaded",
-            initializeNavigation
-        );
+        document.addEventListener("DOMContentLoaded", initializeNavigation);
     } else {
         initializeNavigation();
     }
