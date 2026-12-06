@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#071b49">
-<title>NetBill Customer Portal</title>
+<title>Kadeci Customer Portal</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
 header{background:#071b49;color:white;padding:22px;text-align:center}header h1{margin:0}main{max-width:1000px;margin:28px auto;padding:0 16px}
@@ -22,7 +22,7 @@ h2{margin-top:0}table{width:100%;border-collapse:collapse;min-width:600px}th,td{
 </style>
 </head>
 <body>
-<header><h1>NETBILL</h1><p>Customer Self-Service Portal</p></header>
+<header><h1>KADECI</h1><p>Customer Self-Service Portal</p></header>
 <main>
 <section id="loginSection" class="panel auth">
 <h2>Customer Login</h2>
@@ -40,10 +40,11 @@ h2{margin-top:0}table{width:100%;border-collapse:collapse;min-width:600px}th,td{
 <button type="submit" id="createAccountButton">CREATE ACCOUNT</button>
 <button type="button" id="cancelRegisterButton" style="background:#64748b">CANCEL</button>
 </form>
-<p class="muted">Use your registered device fingerprint, face recognition or device PIN.</p>
+<p class="muted">Access your Kadeci package, subscription, payments and invoices securely.</p>
+<div id="registrationInfo" class="panel muted" style="display:none;margin-top:16px;overflow-wrap:anywhere"></div>
 </section>
 <section id="portal">
-<div class="panel topline"><div><h2>My NetBill Account</h2><div id="welcome" class="muted"></div></div><button id="logoutButton" style="width:auto">Logout</button></div>
+<div class="panel topline"><div><h2>My Kadeci Account</h2><div id="welcome" class="muted"></div></div><button id="logoutButton" style="width:auto">Logout</button></div>
 <div id="profile" class="panel"><p>Loading your account...</p></div>
 <div class="grid">
 <div class="metric"><small>Package</small><strong id="package">—</strong></div>
@@ -70,24 +71,38 @@ function msg(value){$("message").textContent=value||""}
 function cell(value){const td=document.createElement("td");td.textContent=safe(value);return td}
 function row(table,values,emptyText,span){const body=$(table);body.replaceChildren();if(!values.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=span;td.textContent=emptyText;tr.appendChild(td);body.appendChild(tr);return}values.forEach(values=>{const tr=document.createElement("tr");values.forEach(v=>tr.appendChild(cell(v)));body.appendChild(tr)})}
 async function loadAccount(user){
- $("loginSection").style.display="none";$("portal").style.display="block";$("passkeyRegistration").style.display="block";
- $("welcome").textContent=user.email||"Signed in";
- msg("Loading your NetBill account...");
+ msg("Loading your Kadeci account...");
  const {data:customers,error}=await db.from("netbill_customers").select("id,customer_data").eq("portal_user_id",user.id);
  if(error)throw error;
- if(!customers||customers.length!==1)throw new Error(customers&&customers.length>1?"More than one customer record is linked to this login. Contact your ISP administrator.":"Your login is not linked to a NetBill customer record yet. Please contact your ISP administrator.");
+ if(!customers||customers.length!==1){
+   $("portal").style.display="none";
+   $("passkeyRegistration").style.display="none";
+   $("loginSection").style.display="block";
+   throw new Error(customers&&customers.length>1
+     ?"More than one customer record is linked to this login. Please contact your ISP administrator."
+     :"Your Kadeci login exists, but it is not yet linked to a customer record. Please contact your ISP administrator and provide your registered email address.");
+ }
  const record=customers[0],c=record.customer_data||{};
- $("profile").innerHTML="";
- const p=document.createElement("p");p.textContent="Customer: "+safe(c.name)+" | Phone: "+safe(c.phone)+" | Connection: "+safe(c.connectionType||c.type);$("profile").appendChild(p);
- $("package").textContent=safe(c.package);$("status").textContent=safe(c.status);$("expiry").textContent=safe(c.expiryDate);
+ $("loginSection").style.display="none";
+ $("portal").style.display="block";
+ $("passkeyRegistration").style.display="block";
+ $("welcome").textContent=user.email||"Signed in";
+ $("profile").replaceChildren();
+ const p=document.createElement("p");
+ p.textContent="Customer: "+safe(c.name)+" | Phone: "+safe(c.phone)+" | Connection: "+safe(c.connectionType||c.type);
+ $("profile").appendChild(p);
+ $("package").textContent=safe(c.package);
+ $("status").textContent=safe(c.status);
+ $("expiry").textContent=safe(c.expiryDate);
  const [{data:payments,error:pe},{data:invoices,error:ie}]=await Promise.all([
- db.from("netbill_payments").select("payment_data").eq("customer_id",record.id),
- db.from("netbill_invoices").select("invoice_data").eq("customer_id",record.id)
+   db.from("netbill_payments").select("payment_data").eq("customer_id",record.id),
+   db.from("netbill_invoices").select("invoice_data").eq("customer_id",record.id)
  ]);
- if(pe)throw pe;if(ie)throw ie;
+ if(pe)throw pe;
+ if(ie)throw ie;
  const ps=(payments||[]).map(x=>x.payment_data||{}),ivs=(invoices||[]).map(x=>x.invoice_data||{});
- const paid=ps.reduce((s,x)=>s+Number(x.amount||0),0);
- const invoiced=ivs.reduce((s,x)=>s+Number(x.amount||0),0);
+ const paid=ps.reduce((sum,x)=>sum+Number(x.amount||0),0);
+ const invoiced=ivs.reduce((sum,x)=>sum+Number(x.amount||0),0);
  $("balance").textContent=money(Math.max(0,invoiced-paid));
  row("payments",ps.map(x=>[x.date||x.createdAt,x.method,x.reference,money(x.amount)]),"No payments recorded yet.",4);
  row("invoices",ivs.map(x=>[x.invoiceNumber,x.description,x.dueDate,x.status,money(x.amount)]),"No invoices available.",5);
@@ -97,7 +112,7 @@ async function sessionCheck(){if(!db){msg("Supabase connection is not available.
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("loginButton");b.disabled=true;msg("Signing in...");try{const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await loadAccount(data.user)}catch(e){msg("Portal error: "+e.message)}finally{b.disabled=false}});
 $("showRegisterButton").addEventListener("click",()=>{$("registerForm").style.display="block";$("showRegisterButton").style.display="none";});
 $("cancelRegisterButton").addEventListener("click",()=>{$("registerForm").style.display="none";$("showRegisterButton").style.display="block";$("registerForm").reset();msg("");});
-$("registerForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("createAccountButton");b.disabled=true;msg("Creating your customer portal account...");try{const {data,error}=await db.auth.signUp({email:$("registerEmail").value.trim(),password:$("registerPassword").value});if(error)throw error;if(data.session&&data.user){msg("Account created. Your ISP administrator must link this login to your customer record before your account details can appear.");}else{msg("Registration submitted. Check your email for the Supabase confirmation link. After confirming, your ISP administrator must link this login to your customer record.");}}catch(e){msg("Registration failed: "+e.message)}finally{b.disabled=false}});
+$("registerForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("createAccountButton");b.disabled=true;msg("Creating your customer portal account...");try{const {data,error}=await db.auth.signUp({email:$("registerEmail").value.trim(),password:$("registerPassword").value});if(error)throw error;const info=$("registrationInfo");info.style.display="block";if(data.user){info.textContent="Your Kadeci login has been created. Account reference: "+data.user.id+". Keep this reference private and provide it together with your registered email address to your ISP administrator so they can link your customer record.";}if(data.session&&data.user){msg("Account created. Your customer record must be linked by your ISP administrator before your account details can appear.");}else{msg("Registration submitted. Check your email for the Supabase confirmation link, then contact your ISP administrator to link your customer record.");}}catch(e){msg("Registration failed: "+e.message)}finally{b.disabled=false}});
 $("passkeyButton").addEventListener("click",async()=>{const b=$("passkeyButton");b.disabled=true;msg("Waiting for device authentication...");try{const {data,error}=await db.auth.signInWithPasskey();if(error)throw error;if(!data.user)throw new Error("No customer account was returned.");await loadAccount(data.user)}catch(e){msg("Passkey login failed: "+e.message)}finally{b.disabled=false}});
 $("registerPasskeyButton").addEventListener("click",async()=>{const b=$("registerPasskeyButton");b.disabled=true;try{const {error}=await db.auth.registerPasskey();if(error)throw error;msg("Passkey registered successfully.")}catch(e){msg("Passkey registration failed: "+e.message)}finally{b.disabled=false}});
 $("logoutButton").addEventListener("click",async()=>{const {error}=await db.auth.signOut();if(error){msg(error.message);return}$("portal").style.display="none";$("passkeyRegistration").style.display="none";$("loginSection").style.display="block";$("loginForm").reset();msg("You have logged out successfully.")});
