@@ -1,5 +1,5 @@
  
-const CACHE_NAME = "netbill-app-v4";
+const CACHE_NAME = "netbill-app-v5";
 
 const APP_FILES = [
     "./",
