@@ -1,12 +1,12 @@
  
-const CACHE_NAME = "netbill-app-v2";
+const CACHE_NAME = "netbill-app-v3";
 
 const APP_FILES = [
     "./",
     "./index.html",
     "./dashboard.html",
     "./admin-login.html",
-    "./customer-portal-login.html",
+    "./customer-portal.html",
     "./manifest.json",
     "./robots.txt",
     "./sitemap.xml",
