@@ -1,9 +1,9 @@
  
 {
   "id": "./",
-  "name": "NetBill ISP - Internet Billing and Management",
-  "short_name": "NetBill ISP",
-  "description": "NetBill ISP helps internet providers manage customers, packages, subscriptions, payments and invoices.",
+  "name": "KadeciNet ISP - Internet Billing and Management",
+  "short_name": "KadeciNet ISP",
+  "description": "KadeciNet ISP helps internet providers manage customers, packages, subscriptions, payments and invoices.",
   "lang": "en",
   "start_url": "./index.html",
   "scope": "./",
