@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#071b49">
+<title>Kadeci Customer Account Linking</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172033;font-family:Arial,sans-serif}
+header{background:#071b49;color:#fff;padding:22px;text-align:center}header h1{margin:0}
+main{max-width:760px;margin:28px auto;padding:0 16px}.card{background:#fff;padding:24px;border-radius:14px;box-shadow:0 5px 20px #0f172a0d;margin-bottom:18px}
+label{display:block;font-weight:600;margin:15px 0 7px}input,select{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+button,.back{display:inline-block;width:100%;padding:13px;border:0;border-radius:8px;background:#087c57;color:white;font-weight:bold;font-size:15px;cursor:pointer;margin-top:16px;text-align:center;text-decoration:none}
+button:disabled{opacity:.6;cursor:not-allowed}.back{background:#334155}.muted{color:#64748b;font-size:13px;line-height:1.5}
+#message{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px;color:#b91c1c}#success{color:#166534}
+</style>
+</head>
+<body>
+<header><h1>KADECI</h1><p>Customer Account Linking</p></header>
+<main>
+<section class="card">
+<h2>Link a Customer Portal Login</h2>
+<p class="muted">After a customer creates and confirms their Kadeci portal login, use the account reference shown after registration to connect that login to the correct customer record.</p>
+<p class="muted"><strong>Security:</strong> Only the authenticated owner of this Kadeci company can use this page. Confirm the customer's identity before linking an account.</p>
+<div id="loading" class="muted">Verifying administrator access...</div>
+<div id="linkForm" style="display:none">
+<label for="customer">Select the existing customer</label>
+<select id="customer" required><option value="">Loading customers...</option></select>
+<label for="userId">Customer portal account reference (User ID)</label>
+<input id="userId" type="text" autocomplete="off" placeholder="Paste the account reference from registration" required>
+<p class="muted">This is the long ID displayed after the customer registers. Do not use their email address here.</p>
+<button id="linkButton" type="button">LINK CUSTOMER ACCOUNT</button>
+</div>
+<p id="message" role="status"></p>
+<a class="back" href="dashboard.html">Return to Kadeci Dashboard</a>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="supabase-config.js"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const db=window.netbillSupabase;
+let companyId="";
+let customers=[];
+function message(text,success){
+ $("message").textContent=text||"";
+ $("message").style.color=success?"#166534":"#b91c1c";
+}
+async function start(){
+ if(!db)throw new Error("Kadeci database connection is unavailable.");
+ const {data,error}=await db.auth.getSession();
+ if(error)throw error;
+ if(!data.session)throw new Error("Administrator login required. Please sign in to the Kadeci dashboard first.");
+ companyId=localStorage.getItem("netbillCompanyId")||"";
+ if(!companyId)throw new Error("Company information is missing. Please sign in to the Kadeci dashboard again.");
+ const {data:company,error:companyError}=await db.from("netbill_companies")
+   .select("id,owner_id").eq("id",companyId).eq("owner_id",data.session.user.id).maybeSingle();
+ if(companyError)throw companyError;
+ if(!company)throw new Error("Access denied. Only the owner of this Kadeci company can link customer accounts.");
+ const {data:rows,error:rowsError}=await db.from("netbill_customers")
+   .select("id,customer_data,portal_user_id").eq("company_id",companyId);
+ if(rowsError)throw rowsError;
+ customers=rows||[];
+ const select=$("customer");
+ select.replaceChildren();
+ const available=customers.filter(x=>x.customer_data&&x.customer_data.deleted!==true);
+ if(!available.length){
+   const option=document.createElement("option");option.value="";option.textContent="No active customer records found";select.appendChild(option);
+ }else{
+   const first=document.createElement("option");first.value="";first.textContent="Choose a customer";select.appendChild(first);
+   available.forEach(c=>{
+     const option=document.createElement("option");option.value=c.id;
+     const d=c.customer_data||{};
+     option.textContent=[d.name||"Unnamed customer",d.phone||"No phone",d.package||"No package"].join(" — ");
+     select.appendChild(option);
+   });
+ }
+ $("loading").style.display="none";
+ $("linkForm").style.display="block";
+}
+async function linkCustomer(){
+ const customerId=$("customer").value;
+ const userId=$("userId").value.trim();
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ if(!customerId)throw new Error("Please select a customer.");
+ if(!uuid.test(userId))throw new Error("Enter the valid account reference (UUID) shown after customer registration.");
+ const selected=customers.find(c=>String(c.id)===String(customerId));
+ if(!selected)throw new Error("The selected customer record could not be found. Refresh and try again.");
+ if(selected.portal_user_id&&selected.portal_user_id!==userId){
+   const confirmed=window.confirm("This customer is already linked to another portal login. Replace that link with the new account reference?");
+   if(!confirmed)return;
+ }
+ const duplicate=customers.find(c=>c.portal_user_id===userId&&String(c.id)!==String(customerId));
+ if(duplicate)throw new Error("This portal login is already linked to another customer. No changes were made.");
+ const {data,error}=await db.from("netbill_customers").update({portal_user_id:userId})
+   .eq("id",customerId).eq("company_id",companyId).select("id");
+ if(error)throw error;
+ if(!data||data.length!==1)throw new Error("The customer link was not confirmed by the database. Check permissions and try again.");
+ selected.portal_user_id=userId;
+ message("Success! The portal login is now linked to the selected customer. The customer can sign in to view their Kadeci account.",true);
+ $("userId").value="";
+}
+$("linkButton").addEventListener("click",async()=>{
+ const b=$("linkButton");b.disabled=true;message("Linking customer account...",true);
+ try{await linkCustomer()}catch(e){message("Could not link account: "+e.message,false)}
+ finally{b.disabled=false}
+});
+start().catch(e=>{ $("loading").textContent="";message(e.message,false);});
+})();
+</script>
+</body>
+</html>
