@@ -3,7 +3,7 @@ const NETBILL_SUPABASE_URL =
     "https://orvnapygkxskkzktzsev.supabase.co";
 
 const NETBILL_SUPABASE_KEY =
-    "sb_publishable_43ofOa1dBI76WeLCWadSQg_oV6LtR_";
+    "sb_publishable_43ofOa1dBI76WeLCWadSQg_oV6LtR_4";
 
 window.netbillSupabase = window.supabase.createClient(
     NETBILL_SUPABASE_URL,
