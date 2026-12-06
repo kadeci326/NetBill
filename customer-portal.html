@@ -32,6 +32,14 @@ h2{margin-top:0}table{width:100%;border-collapse:collapse;min-width:600px}th,td{
 <button type="submit" id="loginButton">Login</button>
 </form>
 <button type="button" id="passkeyButton">LOGIN WITH FINGERPRINT / PASSKEY</button>
+<button type="button" id="showRegisterButton" style="background:#087c57">CREATE CUSTOMER PORTAL ACCOUNT</button>
+<form id="registerForm" style="display:none;margin-top:18px">
+<h3>Create Portal Account</h3>
+<label for="registerEmail">Email Address</label><input class="field" type="email" id="registerEmail" autocomplete="email" required>
+<label for="registerPassword">Create Password</label><input class="field" type="password" id="registerPassword" minlength="8" autocomplete="new-password" required>
+<button type="submit" id="createAccountButton">CREATE ACCOUNT</button>
+<button type="button" id="cancelRegisterButton" style="background:#64748b">CANCEL</button>
+</form>
 <p class="muted">Use your registered device fingerprint, face recognition or device PIN.</p>
 </section>
 <section id="portal">
@@ -87,6 +95,9 @@ async function loadAccount(user){
 }
 async function sessionCheck(){if(!db){msg("Supabase connection is not available. Check supabase-config.js.");return}const {data,error}=await db.auth.getSession();if(error)throw error;if(data.session)await loadAccount(data.session.user)}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("loginButton");b.disabled=true;msg("Signing in...");try{const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await loadAccount(data.user)}catch(e){msg("Portal error: "+e.message)}finally{b.disabled=false}});
+$("showRegisterButton").addEventListener("click",()=>{$("registerForm").style.display="block";$("showRegisterButton").style.display="none";});
+$("cancelRegisterButton").addEventListener("click",()=>{$("registerForm").style.display="none";$("showRegisterButton").style.display="block";$("registerForm").reset();msg("");});
+$("registerForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("createAccountButton");b.disabled=true;msg("Creating your customer portal account...");try{const {data,error}=await db.auth.signUp({email:$("registerEmail").value.trim(),password:$("registerPassword").value});if(error)throw error;if(data.session&&data.user){msg("Account created. Your ISP administrator must link this login to your customer record before your account details can appear.");}else{msg("Registration submitted. Check your email for the Supabase confirmation link. After confirming, your ISP administrator must link this login to your customer record.");}}catch(e){msg("Registration failed: "+e.message)}finally{b.disabled=false}});
 $("passkeyButton").addEventListener("click",async()=>{const b=$("passkeyButton");b.disabled=true;msg("Waiting for device authentication...");try{const {data,error}=await db.auth.signInWithPasskey();if(error)throw error;if(!data.user)throw new Error("No customer account was returned.");await loadAccount(data.user)}catch(e){msg("Passkey login failed: "+e.message)}finally{b.disabled=false}});
 $("registerPasskeyButton").addEventListener("click",async()=>{const b=$("registerPasskeyButton");b.disabled=true;try{const {error}=await db.auth.registerPasskey();if(error)throw error;msg("Passkey registered successfully.")}catch(e){msg("Passkey registration failed: "+e.message)}finally{b.disabled=false}});
 $("logoutButton").addEventListener("click",async()=>{const {error}=await db.auth.signOut();if(error){msg(error.message);return}$("portal").style.display="none";$("passkeyRegistration").style.display="none";$("loginSection").style.display="block";$("loginForm").reset();msg("You have logged out successfully.")});
