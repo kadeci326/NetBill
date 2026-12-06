@@ -1,9 +1,9 @@
  
 {
   "id": "./",
-  "name": "NetBill ISP Billing System",
-  "short_name": "NetBill",
-  "description": "NetBill is an Internet Service Provider billing and management system for managing customers, subscriptions, payments, invoices and business operations.",
+  "name": "NetBill ISP - Internet Billing and Management",
+  "short_name": "NetBill ISP",
+  "description": "NetBill ISP helps internet providers manage customers, packages, subscriptions, payments and invoices.",
   "lang": "en",
   "start_url": "./index.html",
   "scope": "./",
